@@ -18,7 +18,8 @@ fail() { printf '\n\033[31mStopped: %s\033[0m\n' "$*" >&2; exit 1; }
 
 # ask VAR "question" "default": uses a value already in the environment, otherwise asks on the terminal.
 ask() {
-  local var="$1" q="$2" def="${3:-}" val="${!var:-}"
+  local var="$1" q="$2" def="${3:-}"
+  local val="${!var:-}"
   if [ -z "$val" ]; then
     if [ -r /dev/tty ]; then read -r -p "$q ${def:+[$def] }" val </dev/tty || true; fi
     val="${val:-$def}"

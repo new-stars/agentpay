@@ -1,17 +1,36 @@
 # Running the backend on a server
 
-The page on Vercel, Netlify or Hugging Face is only files. The payment server, the seller marketplace and the credit pool need a machine that keeps a program running. The `Dockerfile` in this repo packs exactly that, so any platform that runs a Docker image (or any computer with Docker) can host it.
+The page on Vercel, Netlify or Hugging Face is only files. The payment server, the seller marketplace and the credit pool need a machine that keeps a program running.
 
 **Testnet only.** Nothing here has a mainnet setting.
 
-## What you need
+## The short way: one server, one command
 
-- A platform that runs a Dockerfile, or a server with Docker.
-- **A persistent disk** mounted at `/app/server/data`. Without it, every redeploy erases the seller list, the payment ledger and the credit pool.
+You need: a Linux server with Docker and Docker Compose, a domain name whose DNS points at that server, and ports 80 and 443 open.
+
+```
+git clone https://github.com/new-stars/agentpay && cd agentpay/deploy
+cp backend.env.example backend.env     # fill it in (your payout address, ADMIN_TOKEN, your addresses)
+cp .env.example .env                   # put your backend's domain in API_DOMAIN
+docker compose up -d --build
+curl https://your-backend-domain/health
+```
+
+This starts two containers: the backend, and Caddy, which gets and renews the HTTPS certificate by itself. Only Caddy is reachable from the internet; the backend has no published port, so every request passes through the proxy. That is what makes `TRUST_PROXY_HEADER` (already set in the compose file) safe: the rate limits see the real visitor, and a visitor typing their own `X-Forwarded-For` gets nowhere.
+
+Data lives in the `agentpay-data` volume. Update with `git pull && docker compose up -d --build`. Stop with `docker compose stop` (a normal stop saves the latest credit balances). Back the volume up.
+
+## The platform way
+
+Any platform that runs a Dockerfile works (Railway, Render, Fly.io and similar). Point it at this repo, use the same settings as below, **mount a persistent disk at `/app/server/data`**, set the health check path to `/health`, and run **exactly one instance**. If a proxy sits in front, set `TRUST_PROXY_HEADER` only when that proxy overwrites or appends the real visitor address as the last entry.
+
+## What you need either way
+
+- **A persistent disk** at `/app/server/data`. Without it, every redeploy erases the seller list, the payment ledger and the credit pool.
 - **Exactly one instance.** The credit pool and the ledger live on that disk; two copies would oversell.
-- HTTPS in front (most platforms provide it).
+- HTTPS in front.
 
-## Build and run
+## Build and run by hand (without Compose)
 
 ```
 docker build -t agentpay-backend .
@@ -32,7 +51,7 @@ Keep `backend.env` out of git. The image never contains settings or keys; they c
 | `ADMIN_TOKEN` | A long random value. Turns on takedown, the refund list and the ledger export. Without it those do not exist. |
 | `ALLOWED_ORIGINS` | The address of your page (comma-separated). Lets that site write to the backend from a browser. |
 | `PUBLIC_SITE_URL` | This backend's own public https address. Key-recovery signatures are bound to it. |
-| `TRUST_PROXY_HEADER` | Only when a proxy sits in front, for example `x-forwarded-for`. Otherwise every visitor looks like the proxy and shares one rate-limit allowance. Use it only if the platform's proxy overwrites that header; if a visitor can set it, they can dodge the limits. |
+| `TRUST_PROXY_HEADER` | Only when exactly one proxy sits in front, for example `x-forwarded-for`. The server reads the LAST entry of that header, which is the address your proxy saw. Without it, every visitor looks like the proxy and shares one rate-limit allowance. Do not set it if visitors can reach the backend without going through the proxy. |
 | `CREDIT_POOL_USDC` | Optional. The total prepaid credit you can really deliver. Leave out to turn credit sales off. |
 
 Everything else (limits, pacing, refund settings) is in the README table and has safe defaults.
@@ -52,4 +71,6 @@ Build the page with `VITE_API_BASE=https://your-backend-address` and host it any
 
 The image built from this Dockerfile, started as a non-root user, answered from outside, passed the 41 security checks, all 11 services and the 24 prepaid-credit checks with real payments on Arc Testnet, stopped in under a second with exit code 0, and kept its data across a restart.
 
-Not tested: any specific cloud provider, HTTPS, `TRUST_PROXY_HEADER` behind a real proxy, or running in more than one region. Building the image needs internet access for `bun install`.
+The two-container stack (backend plus Caddy) was also run locally: health through the proxy, a stop in 0.3 s and a clean restart, and the rate limit held when every request carried a different fake `X-Forwarded-For` (60 allowed, the rest refused).
+
+Not tested: any specific cloud provider, real HTTPS certificates (the local test used plain HTTP), or running in more than one region. Building the image needs internet access for `bun install`.

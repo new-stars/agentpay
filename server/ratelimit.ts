@@ -25,17 +25,18 @@ const first = (v: string | string[] | undefined): string | undefined => (Array.i
  */
 export function clientIp(req: Request): string {
   const trusted = process.env.TRUST_PROXY_HEADER?.toLowerCase();
-  const candidates: Array<string | undefined> = [];
-  if (trusted) candidates.push(first(req.headers[trusted]));
+  const candidates: Array<{ value: string | undefined; pick: "first" | "last" }> = [];
+  // With one proxy in front, the address that proxy saw is the LAST entry of a list. Entries before it can be
+  // typed by the visitor, so taking the first one would let anyone choose their own rate-limit identity.
+  if (trusted) candidates.push({ value: first(req.headers[trusted]), pick: "last" });
   if (isServerless) {
-    candidates.push(
-      first(req.headers["x-vercel-forwarded-for"]),
-      first(req.headers["x-nf-client-connection-ip"]),
-      first(req.headers["x-real-ip"]),
-    );
+    for (const h of ["x-vercel-forwarded-for", "x-nf-client-connection-ip", "x-real-ip"]) {
+      candidates.push({ value: first(req.headers[h]), pick: "first" });
+    }
   }
-  for (const c of candidates) {
-    const ip = c?.split(",")[0]?.trim();
+  for (const { value, pick } of candidates) {
+    const parts = value?.split(",").map((x) => x.trim()).filter(Boolean) ?? [];
+    const ip = pick === "last" ? parts[parts.length - 1] : parts[0];
     if (ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip)) return ip;
   }
   return req.socket.remoteAddress ?? "unknown";

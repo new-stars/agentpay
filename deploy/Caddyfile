@@ -1,0 +1,6 @@
+# Caddy gets and renews the HTTPS certificate for API_DOMAIN by itself.
+# The domain's DNS must point at this server, and ports 80 and 443 must be open.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy backend:3001
+}

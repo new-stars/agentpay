@@ -52,3 +52,8 @@ traces.jsonl
 .netlify/
 dist-vercel/
 agentpay/
+
+# deployment secrets
+backend.env
+deploy/backend.env
+deploy/.env

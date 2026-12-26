@@ -4,7 +4,21 @@ The page on Vercel, Netlify or Hugging Face is only files. The payment server, t
 
 **Testnet only.** Nothing here has a mainnet setting.
 
-## The short way: one server, one command
+## The easiest way: one pasted line
+
+On a fresh Linux server (log in over SSH or the provider's web console):
+
+```
+curl -fsSL https://raw.githubusercontent.com/new-stars/agentpay/master/deploy/setup.sh | bash
+```
+
+It installs Docker if needed, downloads the code, asks three questions (the backend's web address, your payout wallet, your page's address), writes the settings with a freshly generated admin token, starts everything and waits until the backend is healthy. Run the same line later to update; your settings are kept. You can open `deploy/setup.sh` and read it first.
+
+Before it works from the outside: open ports 80 and 443 in the provider's firewall or security group. If you have no domain, press Enter at the first question to use a free `<your-ip>.sslip.io` name that already points at the server (it is a shared public service, so the certificate may occasionally be refused; a domain of your own is more reliable). If the server is in mainland China, serving a website on ports 80 and 443 can require a filing with the authorities; a server in Hong Kong or Singapore avoids that.
+
+The script was run end to end on a test machine (with the image already built, plain HTTP). It has not yet been run on a real server with a real certificate.
+
+## The same thing by hand: one server, one command
 
 You need: a Linux server with Docker and Docker Compose, a domain name whose DNS points at that server, and ports 80 and 443 open.
 
